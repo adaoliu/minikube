@@ -28,7 +28,7 @@ env:
   # Image parameters: <registry>/<repo>/<image>:<KIC_VERSION>. Blank
   # workflow_dispatch inputs fall back to vars.KICBASE_* and then to the static
   # defaults, which reproduce docker.io/kicbase/build.
-  # Login uses secrets.REGISTRY_USER / secrets.REGISTRY_PASSWORD, shared with the toolchain and ISO builds.
+  # Login uses vars.REGISTRY_USER / secrets.REGISTRY_PASSWORD, shared with the toolchain and ISO builds.
   KICBASE_REGISTRY: ${{ inputs.registry || vars.KICBASE_REGISTRY || 'docker.io' }}
   KICBASE_REPO: ${{ inputs.repo || vars.KICBASE_REPO || 'kicbase' }}
   KICBASE_IMAGE: ${{ inputs.image || vars.KICBASE_IMAGE || 'build' }}
@@ -203,8 +203,10 @@ jobs:
         id: prep
         env:
           PR_NUMBER: ${{ steps.input.outputs.pr_number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          KV=$(grep -E "Version =" pkg/drivers/kic/types.go | cut -d \" -f 2 | cut -d "-" -f 1)
+          KIC_TYPES=$(git show "refs/remotes/origin/${DEFAULT_BRANCH}:pkg/drivers/kic/types.go")
+          KV=$(printf '%s\n' "${KIC_TYPES}" | grep -E "Version =" | cut -d \" -f 2 | cut -d "-" -f 1)
           KIC_VERSION="${KV}-$(date +%s)-${PR_NUMBER}"
           echo "kic_version=${KIC_VERSION}" >> "$GITHUB_OUTPUT"
           echo "Using KIC version: $KIC_VERSION"
@@ -220,7 +222,7 @@ jobs:
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ${{ env.KICBASE_REGISTRY }}
-          username: ${{ secrets.REGISTRY_USER }}
+          username: ${{ vars.REGISTRY_USER }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and push kicbase image
